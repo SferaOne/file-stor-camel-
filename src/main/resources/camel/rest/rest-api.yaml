@@ -1,0 +1,121 @@
+# HTTP entry layer. No Spring MVC controllers required.
+# Error mapping is provided by the default route configuration (error-handling.yaml).
+- route:
+    id: rest-upload-file
+    from:
+      uri: "platform-http:/api/v1/files?httpMethodRestrict=POST"
+      steps:
+        - to:
+            uri: "direct:upload-file"
+        - to:
+            uri: "direct:http-json-response"
+
+- route:
+    id: rest-get-file
+    from:
+      uri: "platform-http:/api/v1/files/{uuid}?httpMethodRestrict=GET"
+      steps:
+        - setHeader:
+            name: fileId
+            simple: "${header.uuid}"
+        - to:
+            uri: "direct:get-file"
+        - to:
+            uri: "direct:http-json-response"
+
+- route:
+    id: rest-download-file
+    from:
+      uri: "platform-http:/api/v1/files/{uuid}/download?httpMethodRestrict=GET"
+      steps:
+        - setHeader:
+            name: fileId
+            simple: "${header.uuid}"
+        - to:
+            uri: "direct:download-file"
+        - bean:
+            ref: fileRouteSupport
+            method: writeDownloadResponse
+
+- route:
+    id: rest-delete-file
+    from:
+      uri: "platform-http:/api/v1/files/{uuid}?httpMethodRestrict=DELETE"
+      steps:
+        - setHeader:
+            name: fileId
+            simple: "${header.uuid}"
+        - setHeader:
+            name: deletedBy
+            constant: api
+        - setHeader:
+            name: deleteReason
+            constant: deleted via API
+        - to:
+            uri: "direct:delete-file"
+        - setBody:
+            constant: '{"deleted":true}'
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+
+- route:
+    id: rest-legal-hold
+    from:
+      uri: "platform-http:/api/v1/files/{uuid}/legal-hold?httpMethodRestrict=POST"
+      steps:
+        - setHeader:
+            name: fileId
+            simple: "${header.uuid}"
+        - to:
+            uri: "direct:http-json-normalize"
+        - setHeader:
+            name: hold
+            simple: "${body[hold]}"
+        - to:
+            uri: "direct:legal-hold"
+        - to:
+            uri: "direct:http-json-response"
+
+- route:
+    id: rest-list-buckets
+    from:
+      uri: "platform-http:/api/v1/buckets?httpMethodRestrict=GET"
+      steps:
+        - to:
+            uri: "direct:list-buckets"
+        - to:
+            uri: "direct:http-json-response"
+
+- route:
+    id: rest-create-bucket
+    from:
+      uri: "platform-http:/api/v1/buckets?httpMethodRestrict=POST"
+      steps:
+        - to:
+            uri: "direct:create-bucket"
+        - to:
+            uri: "direct:http-json-response"
+
+- route:
+    id: rest-migrate-bucket
+    from:
+      uri: "platform-http:/api/v1/buckets/{id}/migrate?httpMethodRestrict=POST"
+      steps:
+        - setHeader:
+            name: sourceBucketId
+            simple: "${header.id}"
+        - to:
+            uri: "direct:migrate-bucket"
+        - to:
+            uri: "direct:http-json-response"
+
+- route:
+    id: rest-rotation-plan
+    from:
+      uri: "platform-http:/api/v1/rotation-plan?httpMethodRestrict=GET"
+      steps:
+        - to:
+            uri: "direct:rotation-plan"
+        - to:
+            uri: "direct:http-json-response"

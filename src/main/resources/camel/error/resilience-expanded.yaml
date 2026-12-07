@@ -1,0 +1,33 @@
+# Resilience policies around external systems.
+- route:
+    id: s3-circuit-breaker
+    from:
+      uri: direct:s3-protected
+      steps:
+        - circuitBreaker:
+            configuration: s3CB
+            steps:
+              - to:
+                  uri: direct:s3-call
+
+- route:
+    id: postgres-circuit-breaker
+    from:
+      uri: direct:postgres-protected
+      steps:
+        - circuitBreaker:
+            configuration: postgresCB
+            steps:
+              - to:
+                  uri: direct:postgres-call
+
+- route:
+    id: redis-circuit-breaker
+    from:
+      uri: direct:redis-protected
+      steps:
+        - circuitBreaker:
+            configuration: redisCB
+            steps:
+              - to:
+                  uri: direct:redis-call

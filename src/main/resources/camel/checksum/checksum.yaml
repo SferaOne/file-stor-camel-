@@ -1,0 +1,14 @@
+# Optional checksum verification for downloaded objects.
+# Enabled by header.verifyChecksum=true.
+- route:
+    id: file-verify-checksum
+    from:
+      uri: direct:verify-checksum
+      steps:
+        - choice:
+            when:
+              - simple: "${header.verifyChecksum} == true"
+                steps:
+                  - bean:
+                      ref: fileRouteSupport
+                      method: verifyChecksum

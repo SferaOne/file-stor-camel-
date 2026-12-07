@@ -1,0 +1,24 @@
+# Swagger UI page and OpenAPI contract served by Camel routes.
+- route:
+    id: swagger-openapi-resource
+    from:
+      uri: "platform-http:/openapi.yaml?httpMethodRestrict=GET"
+      steps:
+        - setHeader:
+            name: Content-Type
+            constant: application/yaml
+        - bean:
+            ref: swaggerResources
+            method: openapiYaml
+
+- route:
+    id: swagger-ui-resource
+    from:
+      uri: "platform-http:/swagger/index.html?httpMethodRestrict=GET"
+      steps:
+        - setHeader:
+            name: Content-Type
+            constant: text/html
+        - bean:
+            ref: swaggerResources
+            method: swaggerUiHtml

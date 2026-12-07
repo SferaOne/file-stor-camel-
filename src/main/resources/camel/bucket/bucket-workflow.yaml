@@ -1,0 +1,112 @@
+- route:
+    id: bucket-list
+    from:
+      uri: direct:list-buckets
+      steps:
+        - to:
+            uri: direct:db-bucket-list
+        - bean:
+            ref: bucketRouteSupport
+            method: toBucketList
+
+- route:
+    id: bucket-create
+    from:
+      uri: direct:create-bucket
+      steps:
+        - bean:
+            ref: bucketRouteSupport
+            method: validateCreate
+        - to:
+            uri: direct:db-bucket-policy
+        - bean:
+            ref: bucketRouteSupport
+            method: prepareCreateFromPolicy
+        - to:
+            uri: direct:s3-ensure-bucket
+        - to:
+            uri: direct:db-bucket-create
+        - bean:
+            ref: bucketRouteSupport
+            method: toCreatedBucket
+
+- route:
+    id: bucket-migrate
+    from:
+      uri: direct:migrate-bucket
+      steps:
+        - bean:
+            ref: bucketRouteSupport
+            method: validateMigration
+        - setHeader:
+            name: lookupBucketId
+            simple: "${header.sourceBucketId}"
+        - to:
+            uri: direct:db-bucket-find-by-id
+        - setHeader:
+            name: sourceRows
+            simple: "${body}"
+        - setHeader:
+            name: lookupBucketId
+            simple: "${header.targetBucketId}"
+        - to:
+            uri: direct:db-bucket-find-by-id
+        - setHeader:
+            name: targetRows
+            simple: "${body}"
+        - to:
+            uri: direct:db-bucket-migration-files
+        - bean:
+            ref: bucketRouteSupport
+            method: prepareMigration
+        - choice:
+            when:
+              - simple: "${exchangeProperty.migrationDryRun} == false"
+                steps:
+                  - split:
+                      simple: "${body}"
+                      steps:
+                        - bean:
+                            ref: bucketRouteSupport
+                            method: prepareMigrationItem
+                        - doTry:
+                            steps:
+                              - to:
+                                  uri: direct:s3-copy
+                              - to:
+                                  uri: direct:db-bucket-migrate-file
+                              - doTry:
+                                  steps:
+                                    - to:
+                                        uri: direct:s3-delete
+                                    - doCatch:
+                                        exception:
+                                          - java.lang.Exception
+                                        steps:
+                                          - log:
+                                              loggingLevel: WARN
+                                              message: "Source S3 cleanup failed after migration for ${header.s3Bucket}/${header.s3Key}: ${exception.message}"
+                              - bean:
+                                  ref: bucketRouteSupport
+                                  method: migrationSucceeded
+                              - doCatch:
+                                  exception:
+                                    - java.lang.Exception
+                                  steps:
+                                    - bean:
+                                        ref: bucketRouteSupport
+                                        method: migrationFailed
+                  - bean:
+                      ref: bucketRouteSupport
+                      method: migrationReport
+
+- route:
+    id: bucket-rotation-plan
+    from:
+      uri: direct:rotation-plan
+      steps:
+        - to:
+            uri: direct:db-bucket-rotation-plan
+        - bean:
+            ref: bucketRouteSupport
+            method: rotationPlan

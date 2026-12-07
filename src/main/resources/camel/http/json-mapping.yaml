@@ -1,0 +1,25 @@
+# Common HTTP JSON transformations.
+- route:
+    id: http-json-normalize
+    from:
+      uri: "direct:http-json-normalize"
+      steps:
+        - unmarshal:
+            json:
+              library: Jackson
+
+# Final step of every REST entry route: strip internal workflow headers so they
+# are not copied into the HTTP response (e.g. s3Key may contain non-ASCII
+# characters that cannot be encoded as HTTP response headers), then serialize
+# the response body as JSON.
+- route:
+    id: http-json-response
+    from:
+      uri: "direct:http-json-response"
+      steps:
+        - removeHeaders:
+            pattern: "*"
+            excludePattern: "CamelHttpResponseCode"
+        - marshal:
+            json:
+              library: Jackson

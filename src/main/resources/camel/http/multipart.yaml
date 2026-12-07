@@ -1,0 +1,13 @@
+# Multipart handling entry point.
+- route:
+    id: rest-multipart-upload
+    from:
+      uri: "platform-http:/api/v1/files/multipart?httpMethodRestrict=POST"
+      steps:
+        - setHeader:
+            name: file.upload.mode
+            constant: multipart
+        - to:
+            uri: direct:upload-file
+        - to:
+            uri: "direct:http-json-response"

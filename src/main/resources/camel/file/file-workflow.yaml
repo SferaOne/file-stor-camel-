@@ -1,0 +1,122 @@
+- route:
+    id: file-upload
+    from:
+      uri: direct:upload-file
+      steps:
+        - bean:
+            ref: fileRouteSupport
+            method: prepareMultipartFile
+        - to:
+            uri: direct:db-bucket-find-upload-target
+        - bean:
+            ref: fileRouteSupport
+            method: requireUploadBucket
+        - to:
+            uri: direct:db-bucket-policy
+        - bean:
+            ref: fileRouteSupport
+            method: requirePolicy
+        - bean:
+            ref: fileRouteSupport
+            method: prepareUpload
+        - doTry:
+            steps:
+              - to:
+                  uri: direct:s3-put
+              - to:
+                  uri: direct:db-file-persist-upload
+              - doCatch:
+                  exception:
+                    - java.lang.Exception
+                  steps:
+                    - bean:
+                        ref: fileRouteSupport
+                        method: rememberCaught
+                    - doTry:
+                        steps:
+                          - to:
+                              uri: direct:s3-delete
+                          - doCatch:
+                              exception:
+                                - java.lang.Exception
+                              steps:
+                                - log:
+                                    loggingLevel: WARN
+                                    message: "Failed to compensate S3 object ${header.s3Bucket}/${header.s3Key}: ${exception.message}"
+                    - bean:
+                        ref: fileRouteSupport
+                        method: rethrowCaught
+        - to:
+            uri: direct:db-file-load
+        - bean:
+            ref: fileRouteSupport
+            method: requireFile
+        - bean:
+            ref: fileRouteSupport
+            method: toFileResponse
+
+- route:
+    id: file-get
+    from:
+      uri: direct:get-file
+      steps:
+        - to:
+            uri: direct:db-file-load
+        - bean:
+            ref: fileRouteSupport
+            method: requireFile
+        - bean:
+            ref: fileRouteSupport
+            method: toFileResponse
+
+- route:
+    id: file-download
+    from:
+      uri: direct:download-file
+      steps:
+        - to:
+            uri: direct:db-file-load-with-bucket
+        - setHeader:
+            name: downloadRows
+            simple: "${header.fileRows}"
+        - bean:
+            ref: fileRouteSupport
+            method: prepareDownload
+        - to:
+            uri: direct:s3-get
+        - to:
+            uri: direct:verify-checksum
+        - bean:
+            ref: fileRouteSupport
+            method: toDownload
+
+- route:
+    id: file-soft-delete
+    from:
+      uri: direct:delete-file
+      steps:
+        - to:
+            uri: direct:db-file-load-with-bucket
+        - bean:
+            ref: fileRouteSupport
+            method: validateDelete
+        - to:
+            uri: direct:db-file-soft-delete
+
+- route:
+    id: file-legal-hold
+    from:
+      uri: direct:legal-hold
+      steps:
+        - to:
+            uri: direct:db-file-load-with-bucket
+        - bean:
+            ref: fileRouteSupport
+            method: prepareLegalHold
+        - to:
+            uri: direct:s3-legal-hold
+        - to:
+            uri: direct:db-file-legal-hold
+        - bean:
+            ref: fileRouteSupport
+            method: legalHoldResponse

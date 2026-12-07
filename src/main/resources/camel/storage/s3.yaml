@@ -1,0 +1,86 @@
+# All S3 access is owned by this adapter layer. Business workflows use only direct:s3-* endpoints.
+# Camel MinIO handles normal object operations. Advanced WORM operations unsupported by the
+# component API are delegated to the thin s3AdvancedAdapter infrastructure bean.
+
+- route:
+    id: s3-put-object
+    from:
+      uri: direct:s3-put
+      steps:
+        - choice:
+            when:
+              - simple: "${header.retainUntil} != null"
+                steps:
+                  - bean:
+                      ref: s3AdvancedAdapter
+                      method: putWithRetention
+            otherwise:
+              steps:
+                - setHeader:
+                    name: CamelMinioObjectName
+                    simple: "${header.s3Key}"
+                - setHeader:
+                    name: CamelMinioContentType
+                    simple: "${header.contentType}"
+                - setHeader:
+                    name: CamelMinioContentLength
+                    simple: "${header.fileSize}"
+                - toD:
+                    uri: "minio://${header.s3Bucket}?autoCreateBucket=false"
+
+- route:
+    id: s3-get-object
+    from:
+      uri: direct:s3-get
+      steps:
+        - setHeader:
+            name: CamelMinioObjectName
+            simple: "${header.s3Key}"
+        - toD:
+            uri: "minio://${header.s3Bucket}?operation=getObject"
+
+- route:
+    id: s3-delete-object
+    from:
+      uri: direct:s3-delete
+      steps:
+        - setHeader:
+            name: CamelMinioObjectName
+            simple: "${header.s3Key}"
+        - toD:
+            uri: "minio://${header.s3Bucket}?operation=deleteObject"
+
+- route:
+    id: s3-copy-object
+    from:
+      uri: direct:s3-copy
+      steps:
+        - setHeader:
+            name: CamelMinioObjectName
+            simple: "${header.s3Key}"
+        - setHeader:
+            name: CamelMinioDestinationBucketName
+            simple: "${header.s3DestinationBucket}"
+        - setHeader:
+            name: CamelMinioDestinationObjectName
+            simple: "${header.s3DestinationKey}"
+        - toD:
+            uri: "minio://${header.s3Bucket}?operation=copyObject"
+
+- route:
+    id: s3-ensure-bucket
+    from:
+      uri: direct:s3-ensure-bucket
+      steps:
+        - bean:
+            ref: s3AdvancedAdapter
+            method: ensureBucket
+
+- route:
+    id: s3-legal-hold
+    from:
+      uri: direct:s3-legal-hold
+      steps:
+        - bean:
+            ref: s3AdvancedAdapter
+            method: legalHold

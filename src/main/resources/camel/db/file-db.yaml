@@ -1,0 +1,60 @@
+- route:
+    id: db-file-load
+    from:
+      uri: direct:db-file-load
+      steps:
+        - to:
+            uri: "sql:classpath:sql/file/load.sql?outputHeader=fileRows"
+
+- route:
+    id: db-file-load-with-bucket
+    from:
+      uri: direct:db-file-load-with-bucket
+      steps:
+        - to:
+            uri: "sql:classpath:sql/file/load-with-bucket.sql?outputHeader=fileRows"
+
+- route:
+    id: db-file-persist-upload
+    from:
+      uri: direct:db-file-persist-upload
+      steps:
+        - transacted: {}
+        - to:
+            uri: "sql:classpath:sql/file/insert.sql"
+        - to:
+            uri: "sql:classpath:sql/file/increment-bucket.sql"
+        # Upload succeeded (S3 put completed before persist); mark the row READY
+        # atomically within the same transaction, per the status model.
+        - setHeader:
+            name: oldStatus
+            constant: UPLOADING
+        - setHeader:
+            name: newStatus
+            constant: READY
+        - to:
+            uri: direct:db-file-transition-state
+
+- route:
+    id: db-file-soft-delete
+    from:
+      uri: direct:db-file-soft-delete
+      steps:
+        - to:
+            uri: "sql:classpath:sql/file/soft-delete.sql"
+
+- route:
+    id: db-file-legal-hold
+    from:
+      uri: direct:db-file-legal-hold
+      steps:
+        - to:
+            uri: "sql:classpath:sql/file/legal-hold.sql"
+
+- route:
+    id: db-file-transition-state
+    from:
+      uri: direct:db-file-transition-state
+      steps:
+        - to:
+            uri: "sql:classpath:sql/file/transition-state.sql"

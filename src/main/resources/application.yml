@@ -1,0 +1,96 @@
+spring:
+  application:
+    name: file-storage
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:172.18.0.1}:${DB_PORT:7678}/${DB_NAME:file_stor_v1}?sslmode=${DB_SSLMODE:disable}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:postgres}
+    hikari:
+      maximum-pool-size: 25
+      minimum-idle: 5
+  data:
+    redis:
+      host: ${REDIS_HOST:172.19.0.1}
+      port: ${REDIS_PORT:6379}
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+  flyway:
+    enabled: false
+    # The "public" schema already contains tables created before Flyway was introduced;
+    # baseline it at version 1 (V1__init.sql) instead of failing on a non-empty schema.
+    baseline-on-migrate: true
+    baseline-version: 1
+
+server:
+  port: ${SERVER_PORT:8190}
+  shutdown: graceful
+  tomcat:
+    connection-timeout: 30s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+storage:
+  api-key: ${API_KEY:dev-key-change-in-production}
+  max-file-size: 52428800
+  s3:
+    endpoint: ${S3_ENDPOINT:http://172.22.0.1:9000}
+    region: ${S3_REGION:us-east-1}
+    access-key: ${S3_ACCESS_KEY:minioadmin}
+    secret-key: ${S3_SECRET_KEY:minioadmin}
+    use-ssl: ${S3_USE_SSL:false}
+  rate-limit:
+    rps: ${RL_RPS:10}
+    burst: ${RL_BURST:20}
+    window-sec: ${RL_WINDOW_SEC:60}
+    max-requests: ${RL_MAX_REQUESTS:100}
+  backpressure:
+    max-concurrent: ${BP_MAX_CONCURRENT:20}
+    queue-size: ${BP_QUEUE_SIZE:100}
+    max-wait-sec: ${BP_MAX_WAIT_SEC:5}
+
+camel:
+  main:
+    # One pattern per directory: recursive "**" scanning is broken for Spring Boot
+    # fat jars (CAMEL-23370), the nested jar URLs lose the sub-directory and startup
+    # fails with "No input stream for: nested:...!/camel/<file>.yaml".
+    # Note: the list must stay on one line, Camel does not trim spaces after commas.
+    routes-include-pattern: classpath:camel/bucket/*.yaml,classpath:camel/checksum/*.yaml,classpath:camel/db/*.yaml,classpath:camel/entry/*.yaml,classpath:camel/error/*.yaml,classpath:camel/file/*.yaml,classpath:camel/http/*.yaml,classpath:camel/rest/*.yaml,classpath:camel/storage/*.yaml,classpath:camel/swagger/*.yaml
+    # Enable the Jackson fallback type converter so JSON request bodies can be
+    # converted to POJOs (e.g. getBody(CreateBucket.class) in route beans).
+    global-options:
+      CamelJacksonEnableTypeConverter: true
+      CamelJacksonTypeConverterToPojo: true
+  dataformat:
+    jackson:
+      # JavaTimeModule is required to serialize Instant fields (Bucket, FileResponse).
+      module-class-names: com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+      # Output dates as ISO-8601 strings instead of numeric epoch values.
+      disable-features: WRITE_DATES_AS_TIMESTAMPS
+  component:
+    minio:
+      endpoint: ${S3_ENDPOINT:http://172.22.0.1:9000}
+      region: ${S3_REGION:us-east-1}
+      access-key: ${S3_ACCESS_KEY:minioadmin}
+      secret-key: ${S3_SECRET_KEY:minioadmin}
+      secure: ${S3_USE_SSL:false}
+      auto-create-bucket: false
+  resilience4j:
+    configurations:
+      s3CB:
+        failure-rate-threshold: 50
+        sliding-window-size: 20
+        wait-duration-in-open-state: 10000
+      postgresCB:
+        failure-rate-threshold: 50
+        sliding-window-size: 20
+        wait-duration-in-open-state: 10000
+      redisCB:
+        failure-rate-threshold: 50
+        sliding-window-size: 20
+        wait-duration-in-open-state: 10000

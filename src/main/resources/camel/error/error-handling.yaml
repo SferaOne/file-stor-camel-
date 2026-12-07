@@ -1,0 +1,28 @@
+# Default route configuration: applies to all routes without an explicit
+# routeConfigurationId. ApiException is mapped to its HTTP status with a JSON
+# body; any other exception is logged and propagated (HTTP 500).
+- routeConfiguration:
+    onException:
+      - onException:
+          exception:
+            - com.example.filestorage.infrastructure.ApiException
+          handled:
+            constant: true
+          steps:
+            - setHeader:
+                name: Content-Type
+                constant: application/json
+            - setHeader:
+                name: CamelHttpResponseCode
+                simple: "${exception.status}"
+            - setBody:
+                simple: "{\"error\":\"${exception.message}\"}"
+      - onException:
+          exception:
+            - java.lang.Exception
+          handled:
+            constant: false
+          steps:
+            - log:
+                loggingLevel: ERROR
+                message: "Route ${routeId} failed: ${exception.message}"

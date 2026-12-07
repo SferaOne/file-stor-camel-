@@ -1,0 +1,15 @@
+# HTTP error mapping is handled by Camel, not controllers.
+- route:
+    id: api-error-handler
+    from:
+      uri: "direct:api-error"
+      steps:
+        - choice:
+            when:
+              - simple: "${exception} != null"
+                steps:
+                  - setHeader:
+                      name: CamelHttpResponseCode
+                      simple: "500"
+                  - setBody:
+                      simple: "{\"error\":\"internal_error\"}"

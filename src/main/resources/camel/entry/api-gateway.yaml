@@ -1,0 +1,15 @@
+# Common API protection chain.
+# Order: rate limiter -> backpressure -> workflow -> protected dependencies.
+- route:
+    id: api-upload-protected
+    from:
+      uri: direct:protected-upload
+      steps:
+        - bean:
+            ref: rateLimiter
+            method: check
+        - bean:
+            ref: backpressure
+            method: acquire
+        - to:
+            uri: direct:upload-file

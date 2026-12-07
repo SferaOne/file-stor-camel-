@@ -1,0 +1,78 @@
+- route:
+    id: db-bucket-list
+    from:
+      uri: direct:db-bucket-list
+      steps:
+        - to:
+            uri: "sql:classpath:sql/bucket/list.sql"
+
+- route:
+    id: db-bucket-find-upload-target
+    from:
+      uri: direct:db-bucket-find-upload-target
+      steps:
+        - choice:
+            when:
+              - simple: "${header.bucketName} != null && ${header.bucketName} != ''"
+                steps:
+                  - to:
+                      uri: "sql:classpath:sql/bucket/find-by-name.sql?outputHeader=bucketRows"
+            otherwise:
+              steps:
+                - to:
+                    uri: "sql:classpath:sql/bucket/find-default.sql?outputHeader=bucketRows"
+
+- route:
+    id: db-bucket-policy
+    from:
+      uri: direct:db-bucket-policy
+      steps:
+        - to:
+            uri: "sql:classpath:sql/bucket/policy-by-id.sql?outputHeader=policyRows"
+
+- route:
+    id: db-bucket-create
+    from:
+      uri: direct:db-bucket-create
+      steps:
+        - to:
+            uri: "sql:classpath:sql/bucket/create.sql"
+        - to:
+            uri: "sql:classpath:sql/bucket/created-by-id.sql"
+
+- route:
+    id: db-bucket-find-by-id
+    from:
+      uri: direct:db-bucket-find-by-id
+      steps:
+        - to:
+            uri: "sql:classpath:sql/bucket/find-by-id.sql"
+
+- route:
+    id: db-bucket-migration-files
+    from:
+      uri: direct:db-bucket-migration-files
+      steps:
+        - to:
+            uri: "sql:classpath:sql/bucket/migration-files.sql?outputHeader=migrationFiles"
+
+- route:
+    id: db-bucket-migrate-file
+    from:
+      uri: direct:db-bucket-migrate-file
+      steps:
+        - transacted: {}
+        - to:
+            uri: "sql:classpath:sql/bucket/migrate-file.sql"
+        - to:
+            uri: "sql:classpath:sql/bucket/decrement-source.sql"
+        - to:
+            uri: "sql:classpath:sql/bucket/increment-target.sql"
+
+- route:
+    id: db-bucket-rotation-plan
+    from:
+      uri: direct:db-bucket-rotation-plan
+      steps:
+        - to:
+            uri: "sql:classpath:sql/bucket/rotation-plan.sql"
